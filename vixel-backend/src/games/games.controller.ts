@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query } from '@nestjs/common';
 import { GamesService } from './games.service';
 import { CreateGameDto } from './dto/create-game.dto';
 import { UpdateGameDto } from './dto/update-game.dto';
@@ -15,6 +15,19 @@ export class GamesController {
   @Get()
   findAll() {
     return this.gamesService.findAll();
+  }
+
+  @Get('stats')
+  getStats() {
+    return this.gamesService.getStats();
+  }
+
+  @Get('filter')
+  filterGames(
+    @Query('genre') genre?: string,
+    @Query('mood') mood?: string,
+  ) {
+    return this.gamesService.filterGames(genre, mood);
   }
 
   @Get(':id')
