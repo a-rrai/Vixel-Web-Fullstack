@@ -6,6 +6,8 @@ import {
   IsIn,
   IsDateString,
   IsOptional,
+  Min,
+  Max,
 } from 'class-validator';
 
 export class CreateGameDto {
@@ -14,8 +16,9 @@ export class CreateGameDto {
   title: string;
 
   @IsString()
-  @IsIn(['RPG', 'Horror', 'Action', 'Adventure', 'Puzzle'], {
-    message: 'Genre harus salah satu dari: RPG, Horror, Action, Adventure, Puzzle',
+  @IsIn(['RPG', 'Horror', 'Action', 'Adventure', 'Puzzle', 'Simulation'], {
+    message:
+      'Genre harus salah satu dari: RPG, Horror, Action, Adventure, Puzzle, Simulation',
   })
   genre: string;
 
@@ -28,6 +31,8 @@ export class CreateGameDto {
   developer: string;
 
   @IsNumber()
+  @Min(0, { message: 'Rating minimal 0' })
+  @Max(10, { message: 'Rating maksimal 10' })
   rating: number;
 
   @IsBoolean()

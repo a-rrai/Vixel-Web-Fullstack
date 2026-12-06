@@ -1,4 +1,4 @@
-import {Injectable,NotFoundException,ConflictException,} from '@nestjs/common';
+import { Injectable, BadGatewayException, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGameDto } from './dto/create-game.dto';
 import { UpdateGameDto } from './dto/update-game.dto';
@@ -8,7 +8,6 @@ export class GamesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(createGameDto: CreateGameDto) {
-    // Error Scenario 1: Cek duplikat judul (case-insensitive)
     const isExist = await this.prisma.game.findFirst({
       where: {
         title: {
@@ -43,7 +42,6 @@ export class GamesService {
       where: { id },
     });
 
-    // Error Scenario 2: Data tidak ditemukan
     if (!game) {
       throw new NotFoundException(`Game dengan ID ${id} tidak ditemukan.`);
     }
@@ -93,5 +91,44 @@ export class GamesService {
       completedGames,
       uncompletedGames: totalGames - completedGames,
     };
+  }
+
+  private mapGenreToMood(genres: string[]): string {
+    const joined = genres.join(' ').toLowerCase();
+    if (joined.includes('horror')) return 'Horror';
+    if (joined.includes('action') || joined.includes('shooter') || joined.includes('fighting')) {
+      return 'Adrenaline';
+    }
+    if (joined.includes('rpg') || joined.includes('adventure')) return 'Story-Rich';
+    return 'Chill';
+  }
+
+  async getDiscoverGames(mood = 'atmospheric') {
+    const apiKey = process.env.RAWG_API_KEY;
+    if (!apiKey) {
+      throw new BadGatewayException('RAWG_API_KEY belum dikonfigurasi di server');
+    }
+
+    const safeTag = encodeURIComponent(mood);
+    const url = `https://api.rawg.io/api/games?key=${apiKey}&tags=${safeTag}&page_size=16`;
+
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new BadGatewayException('Gagal mengambil data dari RAWG API');
+    }
+
+    const data = await response.json();
+
+    return data.results.map((game: any) => {
+      const genreList = game.genres?.map((g: any) => g.name) || [];
+      return {
+        id: game.id,
+        title: game.name,
+        genre: genreList.join(', ') || 'General',
+        mood: this.mapGenreToMood(genreList),
+        rating: game.rating ? Number((game.rating * 2).toFixed(1)) : 0,
+        image: game.background_image,
+      };
+    });
   }
 }

@@ -12,6 +12,11 @@ export class GamesController {
     return this.gamesService.create(createGameDto);
   }
 
+  @Get('discover')
+  discover(@Query('mood') mood?: string) {
+    return this.gamesService.getDiscoverGames(mood || 'atmospheric');
+  }
+
   @Get()
   findAll() {
     return this.gamesService.findAll();
