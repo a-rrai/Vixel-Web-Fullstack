@@ -35,7 +35,6 @@ vixel-fullstack/
 ```bash
 cd vixel-backend
 npm install
-# Pastikan file .env sudah berisi DATABASE_URL dan RAWG_API_KEY
 npx prisma generate
 npm run start:dev
 ```
@@ -68,32 +67,16 @@ Pengujian unit dilakukan menggunakan **Vitest** (`npx vitest run`) dengan pola *
    - **Seharusnya:** Mengklasifikasikan skor rating menjadi label `Masterpiece` (≥ 8.5), `Recommended` (≥ 7.0), atau `Mixed` (< 7.0).
    - **Tidak seharusnya:** Mengembalikan label kategori valid untuk nilai negatif, angka di atas 10, atau input bukan angka (`NaN`).
 
-#### Hasil Dokumentasi
-!(docs/screenshots/Minggu 12)
+#### Hasil Dokumentasi: docs/screenshots/Minggu_12
 
 ---
 
 ### 2. Audit & Optimisasi Performa (Chrome Lighthouse)
 
-#### Rekomendasi Teratas Sebelum Optimisasi
-- [ISI_REKOMENDASI_1_LIGHTHOUSE] (contoh: *Properly size images / Defer offscreen images*)
-- [ISI_REKOMENDASI_2_LIGHTHOUSE] (contoh: *Reduce unused JavaScript / Minimize main-thread work*)
-
 #### Optimisasi yang Diterapkan
 1. **Optimisasi Gambar (`GameCard.jsx`):** Menambahkan atribut `loading="lazy"`, `decoding="async"`, serta dimensi eksplisit (`width` dan `height`) pada elemen `<img>` agar gambar di luar layar tidak langsung diunduh saat muat awal dan mencegah pergeseran tata letak (*Cumulative Layout Shift*).
 2. **Debouncing Input Pencarian (`useDebounce.js`):** Menunda pemrosesan filter pencarian selama 300ms setelah pengguna berhenti mengetik untuk mengurangi eksekusi filter berulang pada setiap ketikan.
 3. **Memoization & Pagination (`App.jsx`):** Menggunakan `useMemo` untuk menyimpan hasil komputasi filter dan membatasi tampilan awal katalog RAWG sebanyak 8 kartu dengan tombol *"Tampilkan Lebih Banyak"* (*Load More*) agar jumlah elemen DOM awal lebih ringan.
-
-#### Perbandingan Skor Performa (Sebelum vs. Sesudah)
-
-| Metrik Audit | Sebelum Optimisasi | Sesudah Optimisasi | Keterangan |
-| :--- | :---: | :---: | :--- |
-| **Performance Score** | [ISI_SKOR_AWAL] | [ISI_SKOR_AKHIR] | [ISI_SELISIH] |
-| **First Contentful Paint (FCP)** | [ISI_FCP_AWAL] | [ISI_FCP_AKHIR] | Lebih cepat |
-| **Largest Contentful Paint (LCP)** | [ISI_LCP_AWAL] | [ISI_LCP_AKHIR] | Lebih cepat |
-| **Total Blocking Time (TBT)** | [ISI_TBT_AWAL] | [ISI_TBT_AKHIR] | Lebih ringan |
-
-**Penjelasan Dampak:** Pembatasan jumlah kartu awal (*Load More*) dan `loading="lazy"` menurunkan jumlah request gambar awal sehingga mempercepat waktu *Largest Contentful Paint* (LCP), sedangkan *debouncing* dan `useMemo` mengurangi beban komputasi *main thread* saat pengguna mencari atau menyaring game.
 
 ## Dokumentasi Pengujian Backend & Integrasi (Pekan Sebelumnya)
 
