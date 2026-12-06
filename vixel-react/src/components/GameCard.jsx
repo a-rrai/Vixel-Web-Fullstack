@@ -1,40 +1,47 @@
+// frontend/src/components/GameCard.jsx
+import { getRatingLabel } from '../utils/gameUtils';
+
 export default function GameCard({ game, isBackend, onToggleComplete, onDelete }) {
   return (
-    <div className="game-card">
-      {game.image && (
+    <article className="game-card">
+      <div className="card-image-wrapper">
         <img
-          src={game.image}
+          src={game.image || 'https://placehold.co/600x340/1e293b/94a3b8?text=Vixel+Game'}
           alt={game.title}
-          style={{
-            width: '100%',
-            height: 'auto',
-            objectFit: 'cover',
-            borderRadius: '4px',
-          }}
+          loading="lazy"
+          decoding="async"
+          width="400"
+          height="225"
         />
-      )}
-      <h3>{game.title}</h3>
-      <p>Genre: {game.genre}</p>
+        {game.mood && <span className="mood-badge">{game.mood}</span>}
+      </div>
 
-      {/* Detail & Tombol CRUD khusus data dari Backend NestJS */}
-      {isBackend && (
-        <>
-          <p>Rating: ⭐ {game.rating}</p>
-          <p>Rilis: {game.releaseDate}</p>
-          <p>Status: {game.isCompleted ? 'Selesai' : 'Belum Selesai'}</p>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-            <button onClick={() => onToggleComplete(game)}>
-              {game.isCompleted ? 'Tandai Belum' : 'Tandai Selesai'}
-            </button>
-            <button
-              onClick={() => onDelete(game.id)}
-              style={{ backgroundColor: '#ff4d4f', color: 'white' }}
-            >
-              Hapus
-            </button>
+      <div className="card-body">
+        <h3>{game.title}</h3>
+        <p className="card-meta">{game.genre} {game.developer ? `• ${game.developer}` : ''}</p>
+
+        {game.rating !== undefined && (
+          <p className="card-rating">
+            ⭐ {game.rating} <span className="rating-tag">({getRatingLabel(game.rating)})</span>
+          </p>
+        )}
+
+        {isBackend && (
+          <div className="card-actions">
+            <span className={`status-pill ${game.isCompleted ? 'done' : 'pending'}`}>
+              {game.isCompleted ? 'Sudah Dimainkan' : 'Wishlist'}
+            </span>
+            <div className="btn-group">
+              <button onClick={() => onToggleComplete(game)} className="btn-secondary">
+                {game.isCompleted ? 'Pindah Wishlist' : 'Tandai Main'}
+              </button>
+              <button onClick={() => onDelete(game.id)} className="btn-danger">
+                Hapus
+              </button>
+            </div>
           </div>
-        </>
-      )}
-    </div>
+        )}
+      </div>
+    </article>
   );
 }

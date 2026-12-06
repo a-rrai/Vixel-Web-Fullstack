@@ -1,18 +1,28 @@
-import { useState, useEffect } from 'react';
+// frontend/src/App.jsx
+import { useState, useEffect, useMemo } from 'react';
 import Header from './components/Header';
 import GameStats from './components/GameStats';
 import FormTambahGame from './components/FormTambahGame';
 import GameList from './components/GameList';
+import { filterGames } from './utils/gameUtils';
+import { useDebounce } from './hooks/useDebounce';
+import './App.css';
 
-const BACKEND_URL = 'http://localhost:3000/games';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const BACKEND_URL = `${API_BASE_URL}/games`;
+const MOODS = ['All', 'Chill', 'Adrenaline', 'Story-Rich', 'Horror'];
 
 function App() {
   const [backendGames, setBackendGames] = useState([]);
   const [rawgGames, setRawgGames] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMood, setSelectedMood] = useState('All');
+  const [visibleCount, setVisibleCount] = useState(8);
 
-  // 1. GET dari Backend NestJS
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
   const fetchBackendGames = async () => {
     try {
       const response = await fetch(BACKEND_URL);
@@ -25,27 +35,14 @@ function App() {
     }
   };
 
-  // 2. GET dari RAWG API (Eksternal)
   const fetchRawgGames = async () => {
     setIsLoading(true);
     setIsError(false);
     try {
-      const apiKey = '4acb861230ec4f388a12d8ec451fec30';
-      const mood = 'atmospheric';
-      const response = await fetch(
-        `https://api.rawg.io/api/games?key=${apiKey}&tags=${mood}&page_size=16`
-      );
-      if (!response.ok) throw new Error('Gagal mengambil data dari RAWG API');
-
+      const response = await fetch(`${BACKEND_URL}/discover`);
+      if (!response.ok) throw new Error('Gagal mengambil data katalog');
       const data = await response.json();
-      const formattedGames = data.results.map((game) => ({
-        id: game.id,
-        title: game.name,
-        genre: game.genres.map((g) => g.name).join(', ') || 'Atmospheric',
-        image: game.background_image,
-      }));
-
-      setRawgGames(formattedGames);
+      setRawgGames(data);
     } catch (error) {
       setIsError(true);
     } finally {
@@ -57,8 +54,21 @@ function App() {
     fetchBackendGames();
     fetchRawgGames();
   }, []);
+  const filteredBackendGames = useMemo(
+    () => filterGames(backendGames, debouncedSearch, selectedMood),
+    [backendGames, debouncedSearch, selectedMood]
+  );
 
-  // 3. POST ke Backend NestJS (Tambah Data)
+  const filteredRawgGames = useMemo(
+    () => filterGames(rawgGames, debouncedSearch, selectedMood),
+    [rawgGames, debouncedSearch, selectedMood]
+  );
+
+  const paginatedRawgGames = useMemo(
+    () => filteredRawgGames.slice(0, visibleCount),
+    [filteredRawgGames, visibleCount]
+  );
+
   const handleAddGame = async (newGame) => {
     try {
       const response = await fetch(BACKEND_URL, {
@@ -66,20 +76,17 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newGame),
       });
-
       const data = await response.json();
       if (!response.ok) {
         alert(Array.isArray(data.message) ? data.message.join(', ') : data.message);
         return;
       }
-
       setBackendGames((prev) => [...prev, data]);
     } catch (error) {
       alert('Gagal terhubung ke server backend');
     }
   };
 
-  // 4. PATCH ke Backend NestJS (Ubah Data)
   const handleToggleComplete = async (game) => {
     try {
       const response = await fetch(`${BACKEND_URL}/${game.id}`, {
@@ -87,25 +94,18 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isCompleted: !game.isCompleted }),
       });
-
       if (response.ok) {
-        const updatedGame = await response.json();
-        setBackendGames((prev) =>
-          prev.map((item) => (item.id === game.id ? updatedGame : item))
-        );
+        const updated = await response.json();
+        setBackendGames((prev) => prev.map((item) => (item.id === game.id ? updated : item)));
       }
     } catch (error) {
-      console.error('Gagal mengubah data:', error);
+      console.error('Gagal mengubah status:', error);
     }
   };
 
-  // 5. DELETE ke Backend NestJS (Hapus Data)
   const handleDeleteGame = async (id) => {
     try {
-      const response = await fetch(`${BACKEND_URL}/${id}`, {
-        method: 'DELETE',
-      });
-
+      const response = await fetch(`${BACKEND_URL}/${id}`, { method: 'DELETE' });
       if (response.ok) {
         setBackendGames((prev) => prev.filter((item) => item.id !== id));
       }
@@ -117,39 +117,68 @@ function App() {
   return (
     <div className="app-container">
       <Header />
-      <GameStats count={backendGames.length + rawgGames.length} />
 
-      {/* CRUD yang terhubung ke Backend NestJS */}
+      <section className="filter-bar">
+        <div className="mood-pills">
+          {MOODS.map((mood) => (
+            <button
+              key={mood}
+              onClick={() => {
+                setSelectedMood(mood);
+                setVisibleCount(8);
+              }}
+              className={`pill ${selectedMood === mood ? 'active' : ''}`}
+            >
+              {mood}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          className="search-input"
+          placeholder="Cari judul game..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+      </section>
+
+      <GameStats count={filteredBackendGames.length + filteredRawgGames.length} />
+
       <FormTambahGame onAddGame={handleAddGame} />
+
       <GameList
-        sectionTitle="Koleksi Game Saya"
-        games={backendGames}
+        sectionTitle="Koleksi & Wishlist Saya"
+        games={filteredBackendGames}
         isBackend={true}
         onToggleComplete={handleToggleComplete}
         onDelete={handleDeleteGame}
       />
 
-      {/*  Katalog RAWG API */}
       {isLoading ? (
-        <div style={{ textAlign: 'center', margin: '40px 0' }}>
-          <h3>Memuat atmosfer game... ⏳</h3>
-        </div>
+        <p className="state-msg">Memuat katalog game...</p>
       ) : isError ? (
-        <div style={{ textAlign: 'center', margin: '40px 0', color: '#ff4d4f' }}>
-          <h3>Waduh, koneksi terputus. Gagal memuat game dari RAWG.</h3>
-          <button
-            onClick={fetchRawgGames}
-            style={{ padding: '8px 16px', marginTop: '10px', cursor: 'pointer' }}
-          >
-            Coba Lagi
-          </button>
+        <div className="state-msg error">
+          <p>Gagal memuat katalog game dari server.</p>
+          <button onClick={fetchRawgGames} className="btn-secondary">Coba Lagi</button>
         </div>
       ) : (
-        <GameList
-          sectionTitle="Rekomendasi Game"
-          games={rawgGames}
-          isBackend={false}
-        />
+        <>
+          <GameList
+            sectionTitle="Eksplorasi Berdasarkan Mood"
+            games={paginatedRawgGames}
+            isBackend={false}
+          />
+          {visibleCount < filteredRawgGames.length && (
+            <div className="load-more-wrapper">
+              <button
+                onClick={() => setVisibleCount((prev) => prev + 8)}
+                className="btn-secondary"
+              >
+                Tampilkan Lebih Banyak ({filteredRawgGames.length - visibleCount} tersisa)
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
